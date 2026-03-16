@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>🚦 AI ट्रैफिक कंट्रोल · कैमरा निगरानी</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Leaflet (map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', 'Inter', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #0b1a2e 0%, #1a3a4a 100%);
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* मुख्य कंटेनर */
+    .traffic-container {
+      max-width: 500px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 48px;
+      padding: 24px 20px;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+      border: 3px solid #00bcd4;
+    }
+
+    /* हेडर */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      background: linear-gradient(145deg, #00bcd4, #0097a7);
+      padding: 15px 20px;
+      border-radius: 40px;
+      color: white;
+    }
+    .header i {
+      font-size: 2.5rem;
+    }
+    .header h1 {
+      font-size: 1.5rem;
+    }
+    .header p {
+      font-size: 0.8rem;
+      opacity: 0.9;
+    }
+
+    /* AI स्टेटस बार */
+    .ai-status {
+      background: #1a2639;
+      border-radius: 40px;
+      padding: 15px;
+      color: white;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ai-badge {
+      background: #00bcd4;
+      padding: 5px 15px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+    }
+    .live-badge {
+      background: #f44336;
+      padding: 5px 15px;
+      border-radius: 30px;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { opacity: 1; }
+      50% { opacity: 0.7; }
+      100% { opacity: 1; }
+    }
+
+    /* कैमरा फीड */
+    .camera-feed {
+      background: #000;
+      border-radius: 32px;
+      padding: 15px;
+      margin: 20px 0;
+      border: 4px solid #00bcd4;
+      position: relative;
+    }
+    .camera-header {
+      display: flex;
+      justify-content: space-between;
+      color: white;
+      margin-bottom: 10px;
+    }
+    .feed-placeholder {
+      background: #0a1a2a;
+      border-radius: 24px;
+      height: 180px;
+      position: relative;
+      overflow: hidden;
+    }
+    .feed-simulation {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(45deg, #1a3a4a 0%, #0b1a2e 100%);
+      position: relative;
+    }
+    .vehicle-box {
+      position: absolute;
+      border: 2px solid #00bcd4;
+      background: rgba(0, 188, 212, 0.2);
+      border-radius: 8px;
+      animation: move 3s infinite;
+    }
+    @keyframes move {
+      0% { transform: translateX(0); }
+      50% { transform: translateX(20px); }
+      100% { transform: translateX(0); }
+    }
+    .vehicle-label {
+      position: absolute;
+      color: white;
+      font-size: 0.7rem;
+      background: #00bcd4;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+
+    /* स्टैटिस्टिक्स ग्रिड */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: #f0f3ff;
+      border-radius: 24px;
+      padding: 12px 5px;
+      text-align: center;
+      border-left: 4px solid #00bcd4;
+    }
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #1a2639;
+    }
+    .stat-label {
+      font-size: 0.7rem;
+      color: #666;
+    }
+
+    /* व्हीकल डिटेक्शन */
+    .detection-section {
+      background: #e0f7fa;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #00bcd4;
+    }
+    .detection-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .detection-item {
+      background: white;
+      border-radius: 20px;
+      padding: 12px;
+      text-align: center;
+    }
+    .vehicle-count {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #00bcd4;
+    }
+
+    /* ट्रैफिक सिग्नल */
+    .signal-section {
+      background: #1a2639;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      color: white;
+    }
+    .signal-display {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 30px;
+      margin: 20px 0;
+    }
+    .traffic-light {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      background: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+    }
+    .light-red { background: #f44336; box-shadow: 0 0 30px #f44336; }
+    .light-yellow { background: #ffeb3b; box-shadow: 0 0 30px #ffeb3b; }
+    .light-green { background: #4caf50; box-shadow: 0 0 30px #4caf50; }
+
+    /* ट्रैफिक एनालिसिस चार्ट */
+    .chart-section {
+      background: white;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+
+    /* कंजेशन मैप */
+    .congestion-section {
+      background: #fff3e0;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+    .road-segment {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 10px 0;
+    }
+    .congestion-bar {
+      height: 20px;
+      border-radius: 10px;
+      background: #4caf50;
+    }
+
+    /* एनालिटिक्स */
+    .analytics-section {
+      background: #e8f5e8;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #4caf50;
+    }
+    .analytics-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 8px 0;
+    }
+
+    /* अलर्ट सेक्शन */
+    .alert-section {
+      background: #ffebee;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #f44336;
+    }
+    .alert-item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin: 10px 0;
+    }
+
+    /* मैप */
+    #trafficMap {
+      height: 200px;
+      border-radius: 32px;
+      margin: 20px 0;
+      border: 4px solid #00bcd4;
+    }
+
+    /* बटन */
+    .btn-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .btn {
+      background: #00bcd4;
+      color: white;
+      border: none;
+      padding: 15px;
+      border-radius: 60px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-outline {
+      background: white;
+      color: #00bcd4;
+      border: 2px solid #00bcd4;
+    }
+    .btn-danger {
+      background: #f44336;
+    }
+
+    /* नोटिफिकेशन */
+    .notification {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #00bcd4;
+      color: white;
+      padding: 15px 25px;
+      border-radius: 60px;
+      box-shadow: 0 10px 30px rgba(0,188,212,0.3);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+    }
+    .notification.show {
+      display: flex;
+      animation: slideDown 0.3s;
+    }
+    @keyframes slideDown {
+      from { transform: translate(-50%, -100px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <!-- नोटिफिकेशन -->
+  <div id="notification" class="notification">
+    <i class="fas fa-check-circle"></i>
+    <span id="notificationMsg">AI ट्रैफिक अपडेट</span>
+  </div>
+
+  <div class="traffic-container">
+    <!-- हेडर -->
+    <div class="header">
+      <i class="fas fa-microchip"></i>
+      <div>
+        <h1>AI ट्रैफिक कंट्रोल</h1>
+        <p>कैमरा निगरानी · रियल-टाइम एनालिसिस</p>
+      </div>
+    </div>
+
+    <!-- AI स्टेटस -->
+    <div class="ai-status">
+      <div><i class="fas fa-robot"></i> AI सिस्टम एक्टिव</div>
+      <div class="ai-badge" id="aiAccuracy">98% सटीक</div>
+    </div>
+
+    <!-- कैमरा फीड -->
+    <div class="camera-feed">
+      <div class="camera-header">
+        <span><i class="fas fa-video"></i> कैमरा #NH-44/01</span>
+        <span class="live-badge">लाइव</span>
+      </div>
+      <div class="feed-placeholder">
+        <div class="feed-simulation">
+          <!-- सिमुलेटेड व्हीकल डिटेक्शन -->
+          <div class="vehicle-box" style="top: 30px; left: 20px; width: 40px; height: 30px;"></div>
+          <div class="vehicle-label" style="top: 25px; left: 25px;">🚗 94%</div>
+          
+          <div class="vehicle-box" style="top: 80px; left: 100px; width: 50px; height: 35px;"></div>
+          <div class="vehicle-label" style="top: 75px; left: 105px;">🚙 87%</div>
+          
+          <div class="vehicle-box" style="top: 120px; left: 180px; width: 60px; height: 40px;"></div>
+          <div class="vehicle-label" style="top: 115px; left: 185px;">🚚 92%</div>
+          
+          <div class="vehicle-box" style="top: 50px; left: 250px; width: 45px; height: 30px;"></div>
+          <div class="vehicle-label" style="top: 45px; left: 255px;">🛵 96%</div>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-top: 10px; color: white;">
+        <span>फ्रेम: 30fps</span>
+        <span>रिज़ॉल्यूशन: 4K</span>
+      </div>
+    </div>
+
+    <!-- स्टैटिस्टिक्स -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="totalVehicles">248</div>
+        <div class="stat-label">कुल वाहन</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="avgSpeed">42</div>
+        <div class="stat-label">औसत स्पीड</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="density">74</div>
+        <div class="stat-label">घनत्व %</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="congestion">62</div>
+        <div class="stat-label">कंजेशन</div>
+      </div>
+    </div>
+
+    <!-- व्हीकल डिटेक्शन डिटेल -->
+    <div class="detection-section">
+      <h4><i class="fas fa-car" style="color:#00bcd4;"></i> AI व्हीकल डिटेक्शन</h4>
+      <div class="detection-grid">
+        <div class="detection-item">
+          <i class="fas fa-car" style="font-size:2rem;"></i>
+          <div class="vehicle-count" id="carCount">148</div>
+          <div>कार</div>
+        </div>
+        <div class="detection-item">
+          <i class="fas fa-truck" style="font-size:2rem;"></i>
+          <div class="vehicle-count" id="truckCount">52</div>
+          <div>ट्रक</div>
+        </div>
+        <div class="detection-item">
+          <i class="fas fa-motorcycle" style="font-size:2rem;"></i>
+          <div class="vehicle-count" id="bikeCount">38</div>
+          <div>बाइक</div>
+        </div>
+        <div class="detection-item">
+          <i class="fas fa-bus" style="font-size:2rem;"></i>
+          <div class="vehicle-count" id="busCount">10</div>
+          <div>बस</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ट्रैफिक सिग्नल कंट्रोल -->
+    <div class="signal-section">
+      <h4><i class="fas fa-traffic-light"></i> AI सिग्नल कंट्रोल</h4>
+      <div class="signal-display">
+        <div class="traffic-light light-red" id="redLight">
+          <span>🔴</span>
+          <span>32s</span>
+        </div>
+        <div class="traffic-light" id="yellowLight">
+          <span>🟡</span>
+          <span>3s</span>
+        </div>
+        <div class="traffic-light" id="greenLight">
+          <span>🟢</span>
+          <span>0s</span>
+        </div>
+      </div>
+      <div style="text-align: center; margin-top: 10px;">
+        <span id="signalStatus">🔴 लाल बत्ती · 32 सेकंड बाकी</span>
+      </div>
+    </div>
+
+    <!-- ट्रैफिक एनालिसिस चार्ट -->
+    <div class="chart-section">
+      <h4>📊 ट्रैफिक फ्लो एनालिसिस</h4>
+      <canvas id="trafficChart" height="150"></canvas>
+    </div>
+
+    <!-- कंजेशन मैप -->
+    <div class="congestion-section">
+      <h4><i class="fas fa-map" style="color:#ff9800;"></i> कंजेशन एनालिसिस</h4>
+      <div class="road-segment">
+        <span>NH-44 (पूर्व)</span>
+        <div style="flex:1;">
+          <div class="congestion-bar" style="width: 80%; background: #f44336;"></div>
+        </div>
+        <span>80%</span>
+      </div>
+      <div class="road-segment">
+        <span>NH-44 (पश्चिम)</span>
+        <div style="flex:1;">
+          <div class="congestion-bar" style="width: 45%; background: #ff9800;"></div>
+        </div>
+        <span>45%</span>
+      </div>
+      <div class="road-segment">
+        <span>सर्विस रोड</span>
+        <div style="flex:1;">
+          <div class="congestion-bar" style="width: 25%; background: #4caf50;"></div>
+        </div>
+        <span>25%</span>
+      </div>
+    </div>
+
+    <!-- AI एनालिटिक्स -->
+    <div class="analytics-section">
+      <h4><i class="fas fa-chart-line" style="color:#4caf50;"></i> AI प्रेडिक्शन</h4>
+      <div class="analytics-row">
+        <span>पीक आवर प्रेडिक्शन:</span>
+        <span id="peakHour">शाम 6-8 बजे</span>
+      </div>
+      <div class="analytics-row">
+        <span>अगले 30 मिनट में ट्रैफिक:</span>
+        <span id="trafficPrediction">20% बढ़ेगा</span>
+      </div>
+      <div class="analytics-row">
+        <span>एक्सीडेंट रिस्क:</span>
+        <span id="accidentRisk">निम्न (12%)</span>
+      </div>
+    </div>
+
+    <!-- अलर्ट सेक्शन -->
+    <div class="alert-section">
+      <h4><i class="fas fa-exclamation-triangle"></i> रियल-टाइम अलर्ट</h4>
+      <div class="alert-item">
+        <i class="fas fa-car-crash" style="color:#f44336;"></i>
+        <div>
+          <strong>एक्सीडेंट अलर्ट</strong>
+          <p>2km आगे · ट्रैफिक डायवर्ट करें</p>
+        </div>
+      </div>
+      <div class="alert-item">
+        <i class="fas fa-road" style="color:#ff9800;"></i>
+        <div>
+          <strong>रोड कंस्ट्रक्शन</strong>
+          <p>दायाँ लेन बंद · 500m आगे</p>
+        </div>
+      </div>
+      <div class="alert-item">
+        <i class="fas fa-ambulance" style="color:#4caf50;"></i>
+        <div>
+          <strong>इमरजेंसी व्हीकल</strong>
+          <p>एंबुलेंस आ रही है · ग्रीन कॉरिडोर</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- मैप -->
+    <h3>📍 लाइव ट्रैफिक मैप</h3>
+    <div id="trafficMap"></div>
+
+    <!-- बटन -->
+    <div class="btn-group">
+      <button class="btn" id="scanBtn"><i class="fas fa-sync-alt"></i> AI स्कैन</button>
+      <button class="btn-outline btn" id="signalBtn"><i class="fas fa-traffic-light"></i> सिग्नल बदलें</button>
+      <button class="btn-outline btn" id="refreshBtn"><i class="fas fa-redo-alt"></i> रिफ्रेश</button>
+      <button class="btn btn-danger" id="emergencyBtn"><i class="fas fa-exclamation-triangle"></i> इमरजेंसी</button>
+    </div>
+
+    <!-- फुटर -->
+    <div style="text-align:center; margin-top:15px; color:#666; font-size:0.8rem;">
+      <i class="fas fa-microchip" style="color:#00bcd4;"></i> AI एनालिसिस · 98% सटीकता · रियल-टाइम
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ---------- नोटिफिकेशन फंक्शन ----------
+      const notification = document.getElementById('notification');
+      const notificationMsg = document.getElementById('notificationMsg');
+
+      function showMessage(msg) {
+        notificationMsg.innerText = msg;
+        notification.classList.add('show');
+        setTimeout(() => {
+          notification.classList.remove('show');
+        }, 3000);
+      }
+
+      // ---------- ट्रैफिक चार्ट ----------
+      const ctx = document.getElementById('trafficChart').getContext('2d');
+      let trafficChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['12am', '4am', '8am', '12pm', '4pm', '8pm', '11pm'],
+          datasets: [{
+            label: 'वाहन काउंट',
+            data: [120, 85, 320, 280, 410, 380, 150],
+            borderColor: '#00bcd4',
+            backgroundColor: 'rgba(0,188,212,0.1)',
+            tension: 0.4,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+
+      // ---------- स्टैटिस्टिक्स अपडेट ----------
+      function updateStats() {
+        document.getElementById('totalVehicles').innerText = Math.floor(200 + Math.random() * 150);
+        document.getElementById('avgSpeed').innerText = Math.floor(30 + Math.random() * 30);
+        document.getElementById('density').innerText = Math.floor(40 + Math.random() * 50);
+        document.getElementById('congestion').innerText = Math.floor(30 + Math.random() * 60);
+        
+        document.getElementById('carCount').innerText = Math.floor(100 + Math.random() * 100);
+        document.getElementById('truckCount').innerText = Math.floor(30 + Math.random() * 40);
+        document.getElementById('bikeCount').innerText = Math.floor(20 + Math.random() * 30);
+        document.getElementById('busCount').innerText = Math.floor(5 + Math.random() * 15);
+        
+        document.getElementById('aiAccuracy').innerText = (97 + Math.random()).toFixed(1) + '% सटीक';
+        
+        let peaks = ['सुबह 8-10', 'दोपहर 1-3', 'शाम 6-8'];
+        document.getElementById('peakHour').innerText = peaks[Math.floor(Math.random() * peaks.length)];
+        
+        let predictions = ['15% बढ़ेगा', '25% बढ़ेगा', '10% घटेगा', 'स्थिर'];
+        document.getElementById('trafficPrediction').innerText = predictions[Math.floor(Math.random() * predictions.length)];
+        
+        let risks = ['निम्न (8%)', 'मध्यम (25%)', 'उच्च (45%)'];
+        document.getElementById('accidentRisk').innerText = risks[Math.floor(Math.random() * risks.length)];
+      }
+
+      // ---------- सिग्नल कंट्रोल ----------
+      const redLight = document.getElementById('redLight');
+      const yellowLight = document.getElementById('yellowLight');
+      const greenLight = document.getElementById('greenLight');
+      const signalStatus = document.getElementById('signalStatus');
+      
+      let signalState = 'red';
+      let redTime = 32;
+      let yellowTime = 3;
+      let greenTime = 25;
+
+      function updateSignal() {
+        if (signalState === 'red') {
+          redLight.classList.add('light-red');
+          yellowLight.classList.remove('light-yellow');
+          greenLight.classList.remove('light-green');
+          redLight.innerHTML = '<span>🔴</span><span>' + redTime + 's</span>';
+          yellowLight.innerHTML = '<span>🟡</span><span>3s</span>';
+          greenLight.innerHTML = '<span>🟢</span><span>0s</span>';
+          signalStatus.innerText = '🔴 लाल बत्ती · ' + redTime + ' सेकंड बाकी';
+        } else if (signalState === 'yellow') {
+          redLight.classList.remove('light-red');
+          yellowLight.classList.add('light-yellow');
+          greenLight.classList.remove('light-green');
+          redLight.innerHTML = '<span>🔴</span><span>0s</span>';
+          yellowLight.innerHTML = '<span>🟡</span><span>' + yellowTime + 's</span>';
+          greenLight.innerHTML = '<span>🟢</span><span>0s</span>';
+          signalStatus.innerText = '🟡 पीली बत्ती · ' + yellowTime + ' सेकंड बाकी';
+        } else {
+          redLight.classList.remove('light-red');
+          yellowLight.classList.remove('light-yellow');
+          greenLight.classList.add('light-green');
+          redLight.innerHTML = '<span>🔴</span><span>0s</span>';
+          yellowLight.innerHTML = '<span>🟡</span><span>0s</span>';
+          greenLight.innerHTML = '<span>🟢</span><span>' + greenTime + 's</span>';
+          signalStatus.innerText = '🟢 हरी बत्ती · ' + greenTime + ' सेकंड बाकी';
+        }
+      }
+
+      // सिग्नल साइकिल
+      setInterval(() => {
+        if (signalState === 'red') {
+          signalState = 'green';
+          redTime = 32;
+          greenTime = 25;
+        } else if (signalState === 'green') {
+          signalState = 'yellow';
+          greenTime = 25;
+          yellowTime = 3;
+        } else {
+          signalState = 'red';
+          yellowTime = 3;
+          redTime = 32;
+        }
+        updateSignal();
+        showMessage('🚦 सिग्नल बदला · ' + signalState);
+      }, 10000);
+
+      // टाइमर काउंटडाउन
+      setInterval(() => {
+        if (signalState === 'red' && redTime > 0) {
+          redTime--;
+          updateSignal();
+        } else if (signalState === 'yellow' && yellowTime > 0) {
+          yellowTime--;
+          updateSignal();
+        } else if (signalState === 'green' && greenTime > 0) {
+          greenTime--;
+          updateSignal();
+        }
+      }, 1000);
+
+      updateSignal();
+
+      // ---------- AI स्कैन बटन ----------
+      document.getElementById('scanBtn').addEventListener('click', () => {
+        updateStats();
+        trafficChart.data.datasets[0].data = trafficChart.data.datasets[0].data.map(() => Math.floor(100 + Math.random() * 300));
+        trafficChart.update();
+        showMessage('🤖 AI स्कैन पूरा · डेटा अपडेट हुआ');
+      });
+
+      // ---------- सिग्नल बदलें बटन ----------
+      document.getElementById('signalBtn').addEventListener('click', () => {
+        if (signalState === 'red') {
+          signalState = 'green';
+          redTime = 32;
+          greenTime = 25;
+        } else if (signalState === 'green') {
+          signalState = 'yellow';
+          greenTime = 25;
+          yellowTime = 3;
+        } else {
+          signalState = 'red';
+          yellowTime = 3;
+          redTime = 32;
+        }
+        updateSignal();
+        showMessage('🚦 मैनुअल सिग्नल बदला');
+      });
+
+      // ---------- रिफ्रेश बटन ----------
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        updateStats();
+        trafficChart.data.datasets[0].data = trafficChart.data.datasets[0].data.map(() => Math.floor(100 + Math.random() * 300));
+        trafficChart.update();
+        showMessage('🔄 ट्रैफिक डेटा रिफ्रेश हुआ');
+      });
+
+      // ---------- इमरजेंसी बटन ----------
+      document.getElementById('emergencyBtn').addEventListener('click', () => {
+        signalState = 'green';
+        redTime = 32;
+        greenTime = 30;
+        yellowTime = 3;
+        updateSignal();
+        showMessage('🚨 इमरजेंसी मोड · ग्रीन कॉरिडोर एक्टिव');
+      });
+
+      // ---------- मैप ----------
+      let map = L.map('trafficMap').setView([29.685, 76.990], 13);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+      
+      // ट्रैफिक कैमरा मार्कर
+      L.marker([29.685, 76.990]).addTo(map)
+        .bindPopup('📹 कैमरा #NH-44/01 · लाइव')
+        .openPopup();
+
+      L.marker([29.678, 76.982]).addTo(map)
+        .bindPopup('📹 कैमरा #NH-44/02 · लाइव');
+
+      L.marker([29.692, 76.975]).addTo(map)
+        .bindPopup('📹 कैमरा #NH-44/03 · लाइव');
+
+      // ट्रैफिक सिग्नल
+      L.marker([29.680, 76.985]).addTo(map)
+        .bindPopup('🚦 सिग्नल #01 · AI कंट्रोल');
+
+      // ---------- ऑटो अपडेट ----------
+      setInterval(() => {
+        if (Math.random() > 0.6) {
+          updateStats();
+          trafficChart.data.datasets[0].data = trafficChart.data.datasets[0].data.map(() => Math.floor(100 + Math.random() * 300));
+          trafficChart.update();
+        }
+      }, 15000);
+    })();
+  </script>
+</body>
+</html>

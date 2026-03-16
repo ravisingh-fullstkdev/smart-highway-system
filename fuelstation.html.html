@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>⛽ फ्यूल स्टेशन · EV चार्जिंग</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Leaflet (map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- QR Code -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', 'Inter', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #0b1a2e 0%, #1a3a4a 100%);
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* मुख्य कंटेनर */
+    .fuel-container {
+      max-width: 500px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 48px;
+      padding: 24px 20px;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+      border: 3px solid #ff9800;
+    }
+
+    /* हेडर */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      background: linear-gradient(145deg, #ff9800, #f57c00);
+      padding: 15px 20px;
+      border-radius: 40px;
+      color: white;
+    }
+    .header i {
+      font-size: 2.5rem;
+    }
+    .header h1 {
+      font-size: 1.8rem;
+    }
+    .header p {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    /* स्टेटस बार */
+    .status-bar {
+      background: #1a2639;
+      border-radius: 40px;
+      padding: 15px;
+      color: white;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .status-badge {
+      background: #ff9800;
+      padding: 5px 15px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+    }
+
+    /* स्टैटिस्टिक्स ग्रिड */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 25px;
+    }
+    .stat-card {
+      background: #f0f3ff;
+      border-radius: 28px;
+      padding: 15px 10px;
+      text-align: center;
+      border-left: 5px solid #ff9800;
+    }
+    .stat-value {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #1a2639;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: #666;
+    }
+
+    /* फ्यूल टाइप सेलेक्शन */
+    .fuel-type-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .fuel-option {
+      background: #f0f3ff;
+      border-radius: 28px;
+      padding: 15px 5px;
+      text-align: center;
+      cursor: pointer;
+      border: 3px solid transparent;
+      transition: 0.2s;
+    }
+    .fuel-option i {
+      font-size: 2rem;
+      color: #ff9800;
+    }
+    .fuel-option span {
+      display: block;
+      font-weight: 600;
+      margin-top: 5px;
+    }
+    .fuel-option.active {
+      border-color: #ff9800;
+      background: #fff3e0;
+    }
+    .fuel-option.petrol.active { border-color: #4caf50; }
+    .fuel-option.diesel.active { border-color: #2196f3; }
+    .fuel-option.ev.active { border-color: #9c27b0; }
+
+    /* प्राइस कार्ड */
+    .price-card {
+      background: #1a2639;
+      color: white;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 8px 0;
+      padding: 5px 0;
+      border-bottom: 1px solid #334;
+    }
+    .price-row:last-child {
+      border-bottom: none;
+    }
+
+    /* EV चार्जिंग सेक्शन */
+    .ev-section {
+      background: #e8f5e9;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #4caf50;
+    }
+    .ev-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .ev-slot {
+      background: white;
+      border-radius: 20px;
+      padding: 12px;
+      text-align: center;
+      border: 2px solid #4caf50;
+    }
+    .ev-slot.available { background: #c8e6c9; }
+    .ev-slot.occupied { background: #ffcdd2; border-color: #f44336; }
+    .ev-slot i { font-size: 1.5rem; }
+
+    /* पेमेंट सेक्शन */
+    .payment-section {
+      background: #f0f3ff;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+    .pay-options {
+      display: flex;
+      gap: 15px;
+      margin: 15px 0;
+    }
+    .pay-btn {
+      flex: 1;
+      background: white;
+      border: 2px solid #ff9800;
+      border-radius: 60px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .pay-btn.active {
+      background: #ff9800;
+      color: white;
+    }
+    #qrContainer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 15px;
+    }
+    #qrCanvas {
+      width: 160px;
+      height: 160px;
+      background: white;
+      padding: 10px;
+      border-radius: 24px;
+    }
+
+    /* मैप */
+    #fuelMap {
+      height: 200px;
+      border-radius: 32px;
+      margin: 20px 0;
+      border: 4px solid #ff9800;
+    }
+
+    /* बटन */
+    .btn-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .btn {
+      background: #ff9800;
+      color: white;
+      border: none;
+      padding: 15px;
+      border-radius: 60px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-outline {
+      background: white;
+      color: #ff9800;
+      border: 2px solid #ff9800;
+    }
+
+    /* नोटिफिकेशन */
+    .notification {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ff9800;
+      color: white;
+      padding: 15px 25px;
+      border-radius: 60px;
+      box-shadow: 0 10px 30px rgba(255,152,0,0.3);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+    }
+    .notification.show {
+      display: flex;
+      animation: slideDown 0.3s;
+    }
+    @keyframes slideDown {
+      from { transform: translate(-50%, -100px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <!-- नोटिफिकेशन -->
+  <div id="notification" class="notification">
+    <i class="fas fa-check-circle"></i>
+    <span id="notificationMsg">ऑर्डर कन्फर्म हुआ</span>
+  </div>
+
+  <div class="fuel-container">
+    <!-- हेडर -->
+    <div class="header">
+      <i class="fas fa-gas-pump"></i>
+      <div>
+        <h1>फ्यूल स्टेशन</h1>
+        <p>पेट्रोल · डीज़ल · EV चार्जिंग</p>
+      </div>
+    </div>
+
+    <!-- स्टेटस बार -->
+    <div class="status-bar">
+      <div><i class="fas fa-clock"></i> 24x7 खुला</div>
+      <div class="status-badge" id="stationStatus">⛽ में 5 पंप</div>
+    </div>
+
+    <!-- स्टैटिस्टिक्स -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="petrolPrice">₹96</div>
+        <div class="stat-label">पेट्रोल/लीटर</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="dieselPrice">₹89</div>
+        <div class="stat-label">डीज़ल/लीटर</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="evPrice">₹15</div>
+        <div class="stat-label">EV/यूनिट</div>
+      </div>
+    </div>
+
+    <!-- फ्यूल टाइप सेलेक्शन -->
+    <h3>🔘 फ्यूल चुनें</h3>
+    <div class="fuel-type-grid">
+      <div class="fuel-option petrol active" id="petrolOption" data-type="petrol">
+        <i class="fas fa-gas-pump"></i>
+        <span>पेट्रोल</span>
+        <small>₹96/ली</small>
+      </div>
+      <div class="fuel-option diesel" id="dieselOption" data-type="diesel">
+        <i class="fas fa-oil-can"></i>
+        <span>डीज़ल</span>
+        <small>₹89/ली</small>
+      </div>
+      <div class="fuel-option ev" id="evOption" data-type="ev">
+        <i class="fas fa-bolt"></i>
+        <span>EV</span>
+        <small>₹15/यूनिट</small>
+      </div>
+    </div>
+
+    <!-- प्राइस डिटेल -->
+    <div class="price-card">
+      <h4>💰 आज के रेट</h4>
+      <div class="price-row">
+        <span>पेट्रोल (पेट्रोल)</span>
+        <span>₹96.40/लीटर</span>
+      </div>
+      <div class="price-row">
+        <span>डीज़ल (डीज़ल)</span>
+        <span>₹89.20/लीटर</span>
+      </div>
+      <div class="price-row">
+        <span>EV चार्जिंग (AC)</span>
+        <span>₹15/यूनिट</span>
+      </div>
+      <div class="price-row">
+        <span>EV चार्जिंग (DC)</span>
+        <span>₹22/यूनिट</span>
+      </div>
+    </div>
+
+    <!-- EV चार्जिंग स्टेशन -->
+    <div class="ev-section">
+      <h4><i class="fas fa-bolt" style="color:#4caf50;"></i> EV चार्जिंग स्टेशन</h4>
+      <div class="ev-grid" id="evGrid">
+        <!-- JS से जनरेट होंगे -->
+      </div>
+      <div style="display: flex; justify-content: space-between;">
+        <span>उपलब्ध: <span id="evAvailable">0</span>/6</span>
+        <span>चार्जिंग स्पीड: 50kW</span>
+      </div>
+    </div>
+
+    <!-- पेमेंट सेक्शन -->
+    <div class="payment-section">
+      <h4>💳 पेमेंट मेथड</h4>
+      <div class="pay-options">
+        <div class="pay-btn active" id="qrPayBtn"><i class="fas fa-qrcode"></i> QR पे</div>
+        <div class="pay-btn" id="cashPayBtn"><i class="fas fa-money-bill"></i> कैश</div>
+        <div class="pay-btn" id="cardPayBtn"><i class="fas fa-credit-card"></i> कार्ड</div>
+      </div>
+      <div id="qrContainer">
+        <canvas id="qrCanvas"></canvas>
+        <p style="text-align:center; margin-top:10px;">स्कैन करें और भुगतान करें</p>
+      </div>
+      <div id="cashMessage" class="hidden">
+        <p style="text-align:center;">🧾 कैश ऑन डिलीवरी उपलब्ध</p>
+      </div>
+      <div id="cardMessage" class="hidden">
+        <p style="text-align:center;">💳 कार्ड स्वाइप करें</p>
+      </div>
+    </div>
+
+    <!-- बटन -->
+    <div class="btn-group">
+      <button class="btn" id="orderBtn"><i class="fas fa-truck"></i> ऑर्डर करें</button>
+      <button class="btn-outline btn" id="refillBtn"><i class="fas fa-sync-alt"></i> रिफ्रेश</button>
+      <button class="btn-outline btn" id="evBookBtn"><i class="fas fa-bolt"></i> EV बुक</button>
+      <button class="btn" id="nearestBtn"><i class="fas fa-map-marker-alt"></i> नजदीकी</button>
+    </div>
+
+    <!-- मैप -->
+    <h3>📍 हमारा स्टेशन</h3>
+    <div id="fuelMap"></div>
+
+    <!-- फुटर -->
+    <div style="text-align:center; margin-top:15px; color:#666; font-size:0.8rem;">
+      <i class="fas fa-gas-pump" style="color:#ff9800;"></i> पेट्रोल पंप · 24x7 · सभी पेमेंट मेथड
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ---------- नोटिफिकेशन फंक्शन ----------
+      const notification = document.getElementById('notification');
+      const notificationMsg = document.getElementById('notificationMsg');
+
+      function showMessage(msg) {
+        notificationMsg.innerText = msg;
+        notification.classList.add('show');
+        setTimeout(() => {
+          notification.classList.remove('show');
+        }, 3000);
+      }
+
+      // ---------- फ्यूल टाइप सेलेक्शन ----------
+      const petrolOption = document.getElementById('petrolOption');
+      const dieselOption = document.getElementById('dieselOption');
+      const evOption = document.getElementById('evOption');
+      let selectedFuel = 'petrol';
+
+      petrolOption.addEventListener('click', () => {
+        petrolOption.classList.add('active');
+        dieselOption.classList.remove('active');
+        evOption.classList.remove('active');
+        selectedFuel = 'petrol';
+        showMessage('⛽ पेट्रोल सेलेक्ट किया · ₹96/लीटर');
+      });
+
+      dieselOption.addEventListener('click', () => {
+        dieselOption.classList.add('active');
+        petrolOption.classList.remove('active');
+        evOption.classList.remove('active');
+        selectedFuel = 'diesel';
+        showMessage('⛽ डीज़ल सेलेक्ट किया · ₹89/लीटर');
+      });
+
+      evOption.addEventListener('click', () => {
+        evOption.classList.add('active');
+        petrolOption.classList.remove('active');
+        dieselOption.classList.remove('active');
+        selectedFuel = 'ev';
+        showMessage('⚡ EV चार्जिंग सेलेक्ट की · ₹15/यूनिट');
+      });
+
+      // ---------- EV चार्जिंग स्लॉट ----------
+      const evGrid = document.getElementById('evGrid');
+      const evAvailableSpan = document.getElementById('evAvailable');
+      let evSlots = [];
+
+      function initEVSlots() {
+        evSlots = [];
+        for (let i = 0; i < 6; i++) {
+          evSlots.push(Math.random() > 0.4 ? 'available' : 'occupied');
+        }
+        renderEVSlots();
+      }
+
+      function renderEVSlots() {
+        let html = '';
+        let available = 0;
+        evSlots.forEach((status, idx) => {
+          if (status === 'available') available++;
+          html += `<div class="ev-slot ${status}" data-index="${idx}">
+            <i class="fas ${status === 'available' ? 'fa-circle-check' : 'fa-circle-xmark'}"></i>
+            <div>${idx + 1}</div>
+            <small>${status === 'available' ? 'खाली' : 'व्यस्त'}</small>
+          </div>`;
+        });
+        evGrid.innerHTML = html;
+        evAvailableSpan.innerText = available;
+
+        // EV स्लॉट क्लिक इवेंट
+        document.querySelectorAll('.ev-slot').forEach(slot => {
+          slot.addEventListener('click', function() {
+            let index = this.dataset.index;
+            if (evSlots[index] === 'available') {
+              evSlots[index] = 'occupied';
+              showMessage('🔌 EV स्लॉट #' + (parseInt(index) + 1) + ' बुक हो गया');
+            } else {
+              evSlots[index] = 'available';
+              showMessage('🔋 EV स्लॉट #' + (parseInt(index) + 1) + ' खाली हुआ');
+            }
+            renderEVSlots();
+          });
+        });
+      }
+      initEVSlots();
+
+      // ---------- पेमेंट मेथड ----------
+      const qrPay = document.getElementById('qrPayBtn');
+      const cashPay = document.getElementById('cashPayBtn');
+      const cardPay = document.getElementById('cardPayBtn');
+      const qrContainer = document.getElementById('qrContainer');
+      const cashMessage = document.getElementById('cashMessage');
+      const cardMessage = document.getElementById('cardMessage');
+
+      qrPay.addEventListener('click', () => {
+        qrPay.classList.add('active');
+        cashPay.classList.remove('active');
+        cardPay.classList.remove('active');
+        qrContainer.classList.remove('hidden');
+        cashMessage.classList.add('hidden');
+        cardMessage.classList.add('hidden');
+        showMessage('💳 QR पे सेलेक्ट किया');
+        generateQR();
+      });
+
+      cashPay.addEventListener('click', () => {
+        cashPay.classList.add('active');
+        qrPay.classList.remove('active');
+        cardPay.classList.remove('active');
+        qrContainer.classList.add('hidden');
+        cashMessage.classList.remove('hidden');
+        cardMessage.classList.add('hidden');
+        showMessage('💵 कैश सेलेक्ट किया');
+      });
+
+      cardPay.addEventListener('click', () => {
+        cardPay.classList.add('active');
+        qrPay.classList.remove('active');
+        cashPay.classList.remove('active');
+        qrContainer.classList.add('hidden');
+        cashMessage.classList.add('hidden');
+        cardMessage.classList.remove('hidden');
+        showMessage('💳 कार्ड पेमेंट सेलेक्ट किया');
+      });
+
+      // ---------- QR कोड जनरेट ----------
+      function generateQR() {
+        let amount = Math.floor(500 + Math.random() * 1000);
+        let upiString = `upi://pay?pa=fuelstation@okhdfcbank&pn=Fuel Station&am=${amount}&cu=INR`;
+        QRCode.toCanvas(document.getElementById('qrCanvas'), upiString, { width: 160 }, (err) => {
+          if (err) console.error(err);
+        });
+      }
+      generateQR();
+
+      // ---------- ऑर्डर बटन ----------
+      document.getElementById('orderBtn').addEventListener('click', () => {
+        let fuelName = selectedFuel === 'petrol' ? 'पेट्रोल' : selectedFuel === 'diesel' ? 'डीज़ल' : 'EV चार्जिंग';
+        let amount = selectedFuel === 'petrol' ? '₹500' : selectedFuel === 'diesel' ? '₹450' : '₹200';
+        showMessage('✅ ' + fuelName + ' का ऑर्डर कन्फर्म! ' + amount);
+      });
+
+      // ---------- रिफ्रेश बटन ----------
+      document.getElementById('refillBtn').addEventListener('click', () => {
+        let prices = document.getElementById('petrolPrice');
+        let dieselPrice = document.getElementById('dieselPrice');
+        let evPrice = document.getElementById('evPrice');
+        
+        prices.innerText = '₹' + (95 + Math.floor(Math.random() * 3));
+        dieselPrice.innerText = '₹' + (88 + Math.floor(Math.random() * 3));
+        evPrice.innerText = '₹' + (14 + Math.floor(Math.random() * 3));
+        
+        showMessage('🔄 कीमतें अपडेट हुईं');
+      });
+
+      // ---------- EV बुक बटन ----------
+      document.getElementById('evBookBtn').addEventListener('click', () => {
+        let availableSlots = evSlots.reduce((acc, status, idx) => {
+          if (status === 'available') acc.push(idx);
+          return acc;
+        }, []);
+        
+        if (availableSlots.length > 0) {
+          let randomSlot = availableSlots[Math.floor(Math.random() * availableSlots.length)];
+          evSlots[randomSlot] = 'occupied';
+          renderEVSlots();
+          showMessage('⚡ EV स्लॉट #' + (randomSlot + 1) + ' बुक हो गया');
+        } else {
+          showMessage('❌ कोई EV स्लॉट खाली नहीं');
+        }
+      });
+
+      // ---------- नजदीकी बटन ----------
+      document.getElementById('nearestBtn').addEventListener('click', () => {
+        if (navigator.geolocation) {
+          showMessage('📍 आपकी लोकेशन ट्रैक की जा रही है...');
+          navigator.geolocation.getCurrentPosition((pos) => {
+            showMessage('📍 नजदीकी स्टेशन: 500m दूर');
+          }, () => {
+            showMessage('📍 नजदीकी स्टेशन: करनाल, 1.2km');
+          });
+        } else {
+          showMessage('📍 नजदीकी स्टेशन: करनाल, 1.2km');
+        }
+      });
+
+      // ---------- मैप ----------
+      let map = L.map('fuelMap').setView([29.685, 76.990], 15);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+      
+      L.marker([29.685, 76.990]).addTo(map)
+        .bindPopup('⛽ फ्यूल स्टेशन<br>पेट्रोल · डीज़ल · EV')
+        .openPopup();
+
+      // EV चार्जिंग मार्कर
+      L.marker([29.687, 76.988]).addTo(map)
+        .bindPopup('⚡ EV चार्जिंग स्टेशन<br>6 स्लॉट');
+
+      // ---------- ऑटो अपडेट ----------
+      setInterval(() => {
+        if (Math.random() > 0.7) {
+          // EV स्लॉट अपडेट
+          for (let i = 0; i < 2; i++) {
+            let randomSlot = Math.floor(Math.random() * 6);
+            evSlots[randomSlot] = evSlots[randomSlot] === 'available' ? 'occupied' : 'available';
+          }
+          renderEVSlots();
+        }
+      }, 15000);
+    })();
+  </script>
+</body>
+</html>

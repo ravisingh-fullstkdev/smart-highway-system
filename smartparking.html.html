@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>🅿️ AI स्मार्ट पार्किंग · डिजिटल हाईवे</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Leaflet (map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', 'Inter', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #0b1a2e 0%, #1a3a4a 100%);
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* मुख्य पार्किंग कंटेनर */
+    .parking-container {
+      max-width: 500px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 48px;
+      padding: 24px 20px;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+      border: 3px solid #4CAF50;
+    }
+
+    /* हेडर */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      background: #4CAF50;
+      padding: 15px 20px;
+      border-radius: 40px;
+      color: white;
+    }
+    .header i {
+      font-size: 2.5rem;
+    }
+    .header h1 {
+      font-size: 1.8rem;
+    }
+
+    /* AI स्टेटस बार */
+    .ai-status {
+      background: #1a2639;
+      border-radius: 40px;
+      padding: 15px;
+      color: white;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ai-badge {
+      background: #4CAF50;
+      padding: 5px 15px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+    }
+
+    /* स्टैटिस्टिक्स कार्ड */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 25px;
+    }
+    .stat-card {
+      background: #f0f3ff;
+      border-radius: 28px;
+      padding: 15px 10px;
+      text-align: center;
+      border-left: 5px solid #4CAF50;
+    }
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #1a2639;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: #666;
+    }
+
+    /* पार्किंग ग्रिड - 20 स्लॉट (5x4) */
+    .parking-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin: 20px 0;
+    }
+    .slot {
+      aspect-ratio: 1;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+      border: 2px solid;
+      position: relative;
+    }
+    .slot.available {
+      background: #c8e6c9;
+      border-color: #4CAF50;
+      color: #2e7d32;
+    }
+    .slot.occupied {
+      background: #ffcdd2;
+      border-color: #f44336;
+      color: #c62828;
+    }
+    .slot.reserved {
+      background: #fff9c4;
+      border-color: #ffc107;
+      color: #ff6f00;
+    }
+    .slot.ai-predicted {
+      border: 3px dashed #2196F3;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(33, 150, 243, 0.7); }
+      70% { box-shadow: 0 0 0 10px rgba(33, 150, 243, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(33, 150, 243, 0); }
+    }
+    .slot-number {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .slot-type {
+      font-size: 0.7rem;
+    }
+
+    /* AI पैनल */
+    .ai-panel {
+      background: #e3f2fd;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #2196F3;
+    }
+    .ai-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 10px 0;
+    }
+
+    /* चार्ट */
+    .chart-container {
+      margin: 25px 0;
+      padding: 15px;
+      background: white;
+      border-radius: 32px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+
+    /* मैप */
+    #parkingMap {
+      height: 200px;
+      border-radius: 32px;
+      margin: 20px 0;
+      border: 4px solid #4CAF50;
+    }
+
+    /* बटन */
+    .btn-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .btn {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 15px;
+      border-radius: 60px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-outline {
+      background: white;
+      color: #4CAF50;
+      border: 2px solid #4CAF50;
+    }
+
+    /* प्राइसिंग */
+    .pricing-card {
+      background: #1a2639;
+      color: white;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+    .price-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 8px 0;
+    }
+
+    /* नोटिफिकेशन */
+    .notification {
+      background: #4CAF50;
+      color: white;
+      padding: 12px;
+      border-radius: 60px;
+      text-align: center;
+      margin: 10px 0;
+      display: none;
+    }
+    .notification.show {
+      display: block;
+      animation: slideUp 0.3s;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="parking-container">
+    <!-- हेडर -->
+    <div class="header">
+      <i class="fas fa-parking"></i>
+      <div>
+        <h1>AI स्मार्ट पार्किंग</h1>
+        <p>डिजिटल हाईवे · NH-44</p>
+      </div>
+    </div>
+
+    <!-- AI स्टेटस -->
+    <div class="ai-status">
+      <div><i class="fas fa-microchip"></i> AI सिस्टम एक्टिव</div>
+      <div class="ai-badge" id="aiMode">ऑटो मोड</div>
+    </div>
+
+    <!-- स्टैटिस्टिक्स -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="totalSlots">20</div>
+        <div class="stat-label">कुल स्लॉट</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="availableSlots">0</div>
+        <div class="stat-label">उपलब्ध</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="occupiedSlots">0</div>
+        <div class="stat-label">व्यस्त</div>
+      </div>
+    </div>
+
+    <!-- पार्किंग ग्रिड - 20 स्लॉट -->
+    <h3>🅿️ पार्किंग स्लॉट</h3>
+    <div class="parking-grid" id="parkingGrid"></div>
+
+    <!-- AI एनालिटिक्स पैनल -->
+    <div class="ai-panel">
+      <h4><i class="fas fa-robot" style="color:#2196F3;"></i> AI एनालिटिक्स</h4>
+      <div class="ai-row">
+        <span>पीक आवर प्रेडिक्शन:</span>
+        <span id="peakHour">शाम 6-8 बजे</span>
+      </div>
+      <div class="ai-row">
+        <span>अगला खाली होने की संभावना:</span>
+        <span id="nextAvailable">स्लॉट #5, 10 मिनट</span>
+      </div>
+      <div class="ai-row">
+        <span>औसत पार्किंग समय:</span>
+        <span id="avgTime">2.5 घंटे</span>
+      </div>
+      <div class="ai-row">
+        <span>रेवेन्यू आज:</span>
+        <span id="revenue">₹1,250</span>
+      </div>
+    </div>
+
+    <!-- चार्ट -->
+    <div class="chart-container">
+      <canvas id="parkingChart" height="150"></canvas>
+    </div>
+
+    <!-- प्राइसिंग -->
+    <div class="pricing-card">
+      <h4>💰 पार्किंग दरें</h4>
+      <div class="price-row">
+        <span>पहला घंटा</span>
+        <span>₹20</span>
+      </div>
+      <div class="price-row">
+        <span>हर अतिरिक्त घंटा</span>
+        <span>₹10</span>
+      </div>
+      <div class="price-row">
+        <span>दिन का अधिकतम</span>
+        <span>₹80</span>
+      </div>
+      <div class="price-row">
+        <span>रात्रि पार्किंग (10pm-6am)</span>
+        <span>₹50</span>
+      </div>
+    </div>
+
+    <!-- बटन -->
+    <div class="btn-group">
+      <button class="btn" id="refreshBtn"><i class="fas fa-sync-alt"></i> रिफ्रेश</button>
+      <button class="btn btn-outline" id="aiPredictBtn"><i class="fas fa-microchip"></i> AI प्रेडिक्ट</button>
+      <button class="btn btn-outline" id="resetBtn"><i class="fas fa-undo"></i> रीसेट</button>
+      <button class="btn" id="bookBtn"><i class="fas fa-calendar-check"></i> बुक स्लॉट</button>
+    </div>
+
+    <!-- नोटिफिकेशन -->
+    <div id="notification" class="notification">
+      <i class="fas fa-check-circle"></i> <span id="notificationMsg">स्लॉट बुक हो गया</span>
+    </div>
+
+    <!-- मैप -->
+    <h3>📍 लोकेशन</h3>
+    <div id="parkingMap"></div>
+
+    <!-- फुटर -->
+    <div style="text-align:center; margin-top:15px; color:#666; font-size:0.8rem;">
+      <i class="fas fa-circle" style="color:#4CAF50;"></i> उपलब्ध 
+      <i class="fas fa-circle" style="color:#f44336;"></i> व्यस्त 
+      <i class="fas fa-circle" style="color:#ffc107;"></i> आरक्षित
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ---------- पार्किंग स्लॉट डेटा ----------
+      const TOTAL_SLOTS = 20;
+      let slots = [];
+      
+      // स्लॉट टाइप: 'available', 'occupied', 'reserved'
+      function initSlots() {
+        slots = [];
+        for (let i = 0; i < TOTAL_SLOTS; i++) {
+          let rand = Math.random();
+          if (rand < 0.5) slots.push('available');
+          else if (rand < 0.85) slots.push('occupied');
+          else slots.push('reserved');
+        }
+      }
+      initSlots();
+
+      // ---------- डोम एलिमेंट्स ----------
+      const grid = document.getElementById('parkingGrid');
+      const availableSpan = document.getElementById('availableSlots');
+      const occupiedSpan = document.getElementById('occupiedSlots');
+      const notification = document.getElementById('notification');
+      const notificationMsg = document.getElementById('notificationMsg');
+      
+      // AI प्रेडिक्शन के लिए वेरिएबल
+      let aiPredictedSlot = -1;
+
+      // ---------- ग्रिड रेंडर ----------
+      function renderGrid() {
+        let html = '';
+        let avail = 0, occ = 0, reserved = 0;
+        
+        slots.forEach((status, idx) => {
+          if (status === 'available') avail++;
+          else if (status === 'occupied') occ++;
+          else reserved++;
+          
+          let icon = status === 'available' ? 'fa-circle-check' : 
+                     status === 'occupied' ? 'fa-circle-xmark' : 'fa-clock';
+          
+          let aiClass = (idx === aiPredictedSlot) ? 'ai-predicted' : '';
+          
+          html += `<div class="slot ${status} ${aiClass}" data-index="${idx}">
+            <i class="fas ${icon}"></i>
+            <span class="slot-number">${idx + 1}</span>
+            <span class="slot-type">${status === 'available' ? 'खाली' : status === 'occupied' ? 'भरा' : 'बुक'}</span>
+          </div>`;
+        });
+        
+        grid.innerHTML = html;
+        availableSpan.innerText = avail;
+        occupiedSpan.innerText = occ;
+        
+        // अपडेट चार्ट
+        updateChart(avail, occ, reserved);
+        
+        // क्लिक इवेंट
+        document.querySelectorAll('.slot').forEach(slot => {
+          slot.addEventListener('click', function() {
+            let index = this.dataset.index;
+            toggleSlot(index);
+          });
+        });
+      }
+
+      // ---------- स्लॉट टॉगल ----------
+      function toggleSlot(index) {
+        if (slots[index] === 'available') {
+          slots[index] = 'occupied';
+          showNotification('✅ स्लॉट ' + (parseInt(index) + 1) + ' अब व्यस्त है');
+        } else if (slots[index] === 'occupied') {
+          slots[index] = 'available';
+          showNotification('🟢 स्लॉट ' + (parseInt(index) + 1) + ' खाली हो गया');
+        } else if (slots[index] === 'reserved') {
+          slots[index] = 'available';
+          showNotification('🔄 स्लॉट ' + (parseInt(index) + 1) + ' का आरक्षण खत्म हुआ');
+        }
+        renderGrid();
+      }
+
+      // ---------- नोटिफिकेशन ----------
+      function showNotification(msg) {
+        notificationMsg.innerText = msg;
+        notification.classList.add('show');
+        setTimeout(() => {
+          notification.classList.remove('show');
+        }, 3000);
+      }
+
+      // ---------- चार्ट ----------
+      let parkingChart;
+      function initChart() {
+        const ctx = document.getElementById('parkingChart').getContext('2d');
+        parkingChart = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: ['उपलब्ध', 'व्यस्त', 'आरक्षित'],
+            datasets: [{
+              data: [0, 0, 0],
+              backgroundColor: ['#4CAF50', '#f44336', '#ffc107'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            cutout: '70%',
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+              legend: { display: false }
+            }
+          }
+        });
+      }
+
+      function updateChart(avail, occ, reserved) {
+        if (parkingChart) {
+          parkingChart.data.datasets[0].data = [avail, occ, reserved];
+          parkingChart.update();
+        }
+      }
+
+      // ---------- AI प्रेडिक्शन ----------
+      function runAIPrediction() {
+        // AI सिमुलेशन: अगले 30 मिनट में कौन सा स्लॉट खाली होगा
+        let occupiedSlots = slots.reduce((acc, status, idx) => {
+          if (status === 'occupied') acc.push(idx);
+          return acc;
+        }, []);
+        
+        if (occupiedSlots.length > 0) {
+          let randomOcc = occupiedSlots[Math.floor(Math.random() * occupiedSlots.length)];
+          aiPredictedSlot = randomOcc;
+          document.getElementById('nextAvailable').innerText = 'स्लॉट #' + (randomOcc + 1) + ', 5-10 मिनट';
+        } else {
+          aiPredictedSlot = -1;
+          document.getElementById('nextAvailable').innerText = 'कोई प्रेडिक्शन नहीं';
+        }
+        
+        // रैंडम AI डेटा
+        let peaks = ['सुबह 8-10', 'दोपहर 1-3', 'शाम 6-8'];
+        document.getElementById('peakHour').innerText = peaks[Math.floor(Math.random() * peaks.length)];
+        document.getElementById('avgTime').innerText = (Math.random() * 3 + 1).toFixed(1) + ' घंटे';
+        document.getElementById('revenue').innerText = '₹' + Math.floor(Math.random() * 2000 + 500);
+        
+        renderGrid();
+        showNotification('🤖 AI प्रेडिक्शन अपडेट हुआ');
+      }
+
+      // ---------- रिफ्रेश (AI अपडेट) ----------
+      function refreshParking() {
+        // रैंडम स्लॉट चेंज
+        for (let i = 0; i < 3; i++) {
+          let randomSlot = Math.floor(Math.random() * TOTAL_SLOTS);
+          if (slots[randomSlot] === 'available') {
+            slots[randomSlot] = 'occupied';
+          } else if (slots[randomSlot] === 'occupied') {
+            slots[randomSlot] = 'available';
+          }
+        }
+        renderGrid();
+        showNotification('🔄 पार्किंग डेटा रिफ्रेश हुआ');
+      }
+
+      // ---------- रीसेट ----------
+      function resetParking() {
+        initSlots();
+        aiPredictedSlot = -1;
+        renderGrid();
+        showNotification('🔄 सभी स्लॉट रीसेट हो गए');
+      }
+
+      // ---------- बुक स्लॉट ----------
+      function bookSlot() {
+        let availableIndices = slots.reduce((acc, status, idx) => {
+          if (status === 'available') acc.push(idx);
+          return acc;
+        }, []);
+        
+        if (availableIndices.length > 0) {
+          let randomAvail = availableIndices[Math.floor(Math.random() * availableIndices.length)];
+          slots[randomAvail] = 'reserved';
+          renderGrid();
+          showNotification('📅 स्लॉट #' + (randomAvail + 1) + ' बुक हो गया');
+        } else {
+          showNotification('❌ कोई स्लॉट उपलब्ध नहीं');
+        }
+      }
+
+      // ---------- मैप ----------
+      function initMap() {
+        let map = L.map('parkingMap').setView([29.685, 76.990], 16);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+        
+        // पार्किंग एरिया मार्कर
+        L.marker([29.685, 76.990]).addTo(map)
+          .bindPopup('🅿️ AI स्मार्ट पार्किंग<br>20 स्लॉट उपलब्ध')
+          .openPopup();
+        
+        // पार्किंग एरिया बाउंड्री
+        L.rectangle([
+          [29.684, 76.988],
+          [29.686, 76.992]
+        ], { color: "#4CAF50", weight: 3 }).addTo(map);
+      }
+
+      // ---------- ऑटो AI सिमुलेशन (हर 30 सेकंड) ----------
+      setInterval(() => {
+        if (Math.random() > 0.7) { // 30% चांस
+          refreshParking();
+        }
+        runAIPrediction();
+      }, 30000);
+
+      // ---------- इवेंट लिस्टनर ----------
+      document.getElementById('refreshBtn').addEventListener('click', refreshParking);
+      document.getElementById('aiPredictBtn').addEventListener('click', runAIPrediction);
+      document.getElementById('resetBtn').addEventListener('click', resetParking);
+      document.getElementById('bookBtn').addEventListener('click', bookSlot);
+
+      // ---------- इनिशियलाइज़ ----------
+      initChart();
+      renderGrid();
+      initMap();
+      runAIPrediction();
+    })();
+  </script>
+</body>
+</html>

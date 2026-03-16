@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+  <title>🚁 डिजिटल ड्रोन सिस्टम · हाईवे इमरजेंसी</title>
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Leaflet (map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- QR Code -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Poppins', 'Inter', sans-serif;
+    }
+
+    body {
+      background: linear-gradient(135deg, #0b1a2e 0%, #1a4a6a 100%);
+      padding: 16px;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* मुख्य कंटेनर */
+    .drone-container {
+      max-width: 500px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 48px;
+      padding: 24px 20px;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+      border: 3px solid #2196f3;
+    }
+
+    /* हेडर */
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+      background: linear-gradient(145deg, #2196f3, #1976d2);
+      padding: 15px 20px;
+      border-radius: 40px;
+      color: white;
+    }
+    .header i {
+      font-size: 2.5rem;
+      animation: fly 3s infinite;
+    }
+    @keyframes fly {
+      0% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+      100% { transform: translateY(0); }
+    }
+    .header h1 {
+      font-size: 1.6rem;
+    }
+    .header p {
+      font-size: 0.8rem;
+      opacity: 0.9;
+    }
+
+    /* स्टेटस बार */
+    .status-bar {
+      background: #1a2639;
+      border-radius: 40px;
+      padding: 15px;
+      color: white;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .status-badge {
+      background: #2196f3;
+      padding: 5px 15px;
+      border-radius: 30px;
+      font-size: 0.9rem;
+    }
+    .drone-count {
+      background: #4caf50;
+      padding: 5px 15px;
+      border-radius: 30px;
+    }
+
+    /* स्टैटिस्टिक्स ग्रिड */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: #f0f3ff;
+      border-radius: 24px;
+      padding: 12px 5px;
+      text-align: center;
+      border-left: 4px solid #2196f3;
+    }
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #1a2639;
+    }
+    .stat-label {
+      font-size: 0.7rem;
+      color: #666;
+    }
+
+    /* ड्रोन लिस्ट */
+    .drones-list {
+      background: #e3f2fd;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #2196f3;
+    }
+    .drone-item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 12px;
+      border-bottom: 1px solid #b0bec5;
+      cursor: pointer;
+    }
+    .drone-item:last-child { border-bottom: none; }
+    .drone-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 25px;
+      background: #2196f3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 1.5rem;
+    }
+    .drone-status {
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .status-ready { color: #4caf50; }
+    .status-flying { color: #ff9800; }
+    .status-charging { color: #f44336; }
+
+    /* सर्विस ग्रिड */
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .service-card {
+      background: #f0f3ff;
+      border-radius: 28px;
+      padding: 18px 5px;
+      text-align: center;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: 0.2s;
+    }
+    .service-card i {
+      font-size: 2rem;
+      color: #2196f3;
+    }
+    .service-card span {
+      display: block;
+      font-weight: 600;
+      margin-top: 5px;
+    }
+    .service-card:hover {
+      border-color: #2196f3;
+      background: #e3f2fd;
+    }
+    .service-card.active {
+      background: #2196f3;
+      color: white;
+    }
+    .service-card.active i { color: white; }
+
+    /* ड्रोन ट्रैकिंग */
+    .tracking-section {
+      background: #fff3e0;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #ff9800;
+    }
+    .tracking-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin: 10px 0;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background: #e0e0e0;
+      border-radius: 10px;
+      margin: 10px 0;
+    }
+    .progress-fill {
+      height: 10px;
+      background: #4caf50;
+      border-radius: 10px;
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    /* फ्लीट मैनेजमेंट */
+    .fleet-section {
+      background: #e8f5e8;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #4caf50;
+    }
+    .battery-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 15px 0;
+    }
+    .battery-item {
+      background: white;
+      border-radius: 20px;
+      padding: 10px;
+      text-align: center;
+      border: 2px solid #4caf50;
+    }
+    .battery-level {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    /* डिलीवरी हिस्ट्री */
+    .history-section {
+      background: #f3e5f5;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+      border-left: 8px solid #9c27b0;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 8px;
+      border-bottom: 1px dashed #aaa;
+    }
+
+    /* पेमेंट सेक्शन */
+    .payment-section {
+      background: #f0f3ff;
+      border-radius: 32px;
+      padding: 18px;
+      margin: 20px 0;
+    }
+    .pay-options {
+      display: flex;
+      gap: 15px;
+      margin: 15px 0;
+    }
+    .pay-btn {
+      flex: 1;
+      background: white;
+      border: 2px solid #2196f3;
+      border-radius: 60px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .pay-btn.active {
+      background: #2196f3;
+      color: white;
+    }
+    #qrContainer {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 15px;
+    }
+    #qrCanvas {
+      width: 150px;
+      height: 150px;
+      background: white;
+      padding: 8px;
+      border-radius: 24px;
+    }
+
+    /* मैप */
+    #droneMap {
+      height: 200px;
+      border-radius: 32px;
+      margin: 20px 0;
+      border: 4px solid #2196f3;
+    }
+
+    /* बटन */
+    .btn-group {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 20px 0;
+    }
+    .btn {
+      background: #2196f3;
+      color: white;
+      border: none;
+      padding: 15px;
+      border-radius: 60px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-outline {
+      background: white;
+      color: #2196f3;
+      border: 2px solid #2196f3;
+    }
+    .btn-danger {
+      background: #f44336;
+    }
+
+    /* नोटिफिकेशन */
+    .notification {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #2196f3;
+      color: white;
+      padding: 15px 25px;
+      border-radius: 60px;
+      box-shadow: 0 10px 30px rgba(33,150,243,0.3);
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      font-weight: 500;
+    }
+    .notification.show {
+      display: flex;
+      animation: slideDown 0.3s;
+    }
+    @keyframes slideDown {
+      from { transform: translate(-50%, -100px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <!-- नोटिफिकेशन -->
+  <div id="notification" class="notification">
+    <i class="fas fa-check-circle"></i>
+    <span id="notificationMsg">ड्रोन डिस्पैच हो गया</span>
+  </div>
+
+  <div class="drone-container">
+    <!-- हेडर -->
+    <div class="header">
+      <i class="fas fa-helicopter"></i>
+      <div>
+        <h1>डिजिटल ड्रोन सिस्टम</h1>
+        <p>हाईवे इमरजेंसी डिलीवरी</p>
+      </div>
+    </div>
+
+    <!-- स्टेटस बार -->
+    <div class="status-bar">
+      <div><i class="fas fa-satellite-dish"></i> लाइव ट्रैकिंग</div>
+      <div class="status-badge" id="activeDrones">3 ड्रोन एक्टिव</div>
+    </div>
+
+    <!-- स्टैटिस्टिक्स -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="totalDrones">6</div>
+        <div class="stat-label">कुल ड्रोन</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="availableDrones">4</div>
+        <div class="stat-label">उपलब्ध</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="activeDeliveries">2</div>
+        <div class="stat-label">डिलीवरी</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="totalDistance">28</div>
+        <div class="stat-label">km आज</div>
+      </div>
+    </div>
+
+    <!-- ड्रोन लिस्ट -->
+    <div class="drones-list">
+      <h4><i class="fas fa-drone" style="color:#2196f3;"></i> ड्रोन फ्लीट</h4>
+      <div class="drone-item" data-drone="ड्रोन #001">
+        <div class="drone-icon"><i class="fas fa-drone"></i></div>
+        <div style="flex:1;">
+          <strong>ड्रोन #001</strong>
+          <p>बैटरी: 85% · रेंज: 5km</p>
+        </div>
+        <div class="drone-status status-ready">🟢 रेडी</div>
+      </div>
+      <div class="drone-item" data-drone="ड्रोन #002">
+        <div class="drone-icon"><i class="fas fa-drone"></i></div>
+        <div style="flex:1;">
+          <strong>ड्रोन #002</strong>
+          <p>बैटरी: 65% · रेंज: 3.2km</p>
+        </div>
+        <div class="drone-status status-flying">🟡 उड़ान में</div>
+      </div>
+      <div class="drone-item" data-drone="ड्रोन #003">
+        <div class="drone-icon"><i class="fas fa-drone"></i></div>
+        <div style="flex:1;">
+          <strong>ड्रोन #003</strong>
+          <p>बैटरी: 95% · रेंज: 6km</p>
+        </div>
+        <div class="drone-status status-ready">🟢 रेडी</div>
+      </div>
+      <div class="drone-item" data-drone="ड्रोन #004">
+        <div class="drone-icon"><i class="fas fa-drone"></i></div>
+        <div style="flex:1;">
+          <strong>ड्रोन #004</strong>
+          <p>बैटरी: 45% · रेंज: 2km</p>
+        </div>
+        <div class="drone-status status-charging">🔴 चार्जिंग</div>
+      </div>
+    </div>
+
+    <!-- सर्विस ग्रिड -->
+    <h3>🚁 सर्विस चुनें</h3>
+    <div class="service-grid">
+      <div class="service-card" id="medicalService" data-service="medical">
+        <i class="fas fa-medkit"></i>
+        <span>मेडिकल</span>
+        <small>इमरजेंसी</small>
+      </div>
+      <div class="service-card" id="foodService" data-service="food">
+        <i class="fas fa-pizza-slice"></i>
+        <span>फूड</span>
+        <small>डिलीवरी</small>
+      </div>
+      <div class="service-card" id="fuelService" data-service="fuel">
+        <i class="fas fa-gas-pump"></i>
+        <span>फ्यूल</span>
+        <small>पेट्रोल/डीज़ल</small>
+      </div>
+      <div class="service-card" id="toolService" data-service="tool">
+        <i class="fas fa-tools"></i>
+        <span>टूल</span>
+        <small>मैकेनिक</small>
+      </div>
+      <div class="service-card" id="securityService" data-service="security">
+        <i class="fas fa-shield-alt"></i>
+        <span>सिक्योरिटी</span>
+        <small>सर्विलांस</small>
+      </div>
+      <div class="service-card" id="otherService" data-service="other">
+        <i class="fas fa-box"></i>
+        <span>अन्य</span>
+        <small>जरूरत</small>
+      </div>
+    </div>
+
+    <!-- ड्रोन ट्रैकिंग -->
+    <div class="tracking-section">
+      <h4><i class="fas fa-location-dot" style="color:#ff9800;"></i> लाइव ट्रैकिंग</h4>
+      <div class="tracking-info">
+        <i class="fas fa-drone" style="font-size:2rem;"></i>
+        <div>
+          <strong id="trackingDrone">ड्रोन #002</strong>
+          <p id="trackingStatus">📍 2.5 km दूर · ETA 4 मिनट</p>
+        </div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width: 60%;"></div>
+      </div>
+    </div>
+
+    <!-- फ्लीट मैनेजमेंट -->
+    <div class="fleet-section">
+      <h4><i class="fas fa-battery-full" style="color:#4caf50;"></i> बैटरी स्टेटस</h4>
+      <div class="battery-grid">
+        <div class="battery-item">
+          <div class="battery-level">#001 85%</div>
+          <div>🟢</div>
+        </div>
+        <div class="battery-item">
+          <div class="battery-level">#002 65%</div>
+          <div>🟡</div>
+        </div>
+        <div class="battery-item">
+          <div class="battery-level">#003 95%</div>
+          <div>🟢</div>
+        </div>
+        <div class="battery-item">
+          <div class="battery-level">#004 45%</div>
+          <div>🔴</div>
+        </div>
+        <div class="battery-item">
+          <div class="battery-level">#005 80%</div>
+          <div>🟢</div>
+        </div>
+        <div class="battery-item">
+          <div class="battery-level">#006 30%</div>
+          <div>🔴</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- डिलीवरी हिस्ट्री -->
+    <div class="history-section">
+      <h4><i class="fas fa-history" style="color:#9c27b0;"></i> हाल की डिलीवरी</h4>
+      <div class="history-item">
+        <i class="fas fa-medkit" style="color:#f44336;"></i>
+        <div>
+          <strong>मेडिकल डिलीवरी</strong>
+          <p>5 मिनट पहले · सफल</p>
+        </div>
+      </div>
+      <div class="history-item">
+        <i class="fas fa-pizza-slice" style="color:#ff9800;"></i>
+        <div>
+          <strong>फूड डिलीवरी</strong>
+          <p>15 मिनट पहले · सफल</p>
+        </div>
+      </div>
+      <div class="history-item">
+        <i class="fas fa-gas-pump" style="color:#2196f3;"></i>
+        <div>
+          <strong>फ्यूल डिलीवरी</strong>
+          <p>32 मिनट पहले · सफल</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- पेमेंट सेक्शन -->
+    <div class="payment-section">
+      <h4>💳 पेमेंट मेथड</h4>
+      <div class="pay-options">
+        <div class="pay-btn active" id="qrPayBtn"><i class="fas fa-qrcode"></i> QR पे</div>
+        <div class="pay-btn" id="cardPayBtn"><i class="fas fa-credit-card"></i> कार्ड</div>
+        <div class="pay-btn" id="walletPayBtn"><i class="fas fa-wallet"></i> वॉलेट</div>
+      </div>
+      <div id="qrContainer">
+        <canvas id="qrCanvas"></canvas>
+        <p style="text-align:center; margin-top:10px;">स्कैन करें और भुगतान करें</p>
+      </div>
+      <div id="cardMessage" class="hidden">
+        <p style="text-align:center;">💳 कार्ड डिटेल डालें</p>
+      </div>
+      <div id="walletMessage" class="hidden">
+        <p style="text-align:center;">📱 वॉलेट पेमेंट</p>
+      </div>
+    </div>
+
+    <!-- मैप -->
+    <h3>📍 ड्रोन नेटवर्क</h3>
+    <div id="droneMap"></div>
+
+    <!-- बटन -->
+    <div class="btn-group">
+      <button class="btn" id="dispatchBtn"><i class="fas fa-rocket"></i> ड्रोन डिस्पैच</button>
+      <button class="btn-outline btn" id="chargeBtn"><i class="fas fa-bolt"></i> चार्ज करें</button>
+      <button class="btn-outline btn" id="refreshBtn"><i class="fas fa-sync-alt"></i> रिफ्रेश</button>
+      <button class="btn btn-danger" id="emergencyBtn"><i class="fas fa-exclamation-triangle"></i> इमरजेंसी</button>
+    </div>
+
+    <!-- फुटर -->
+    <div style="text-align:center; margin-top:15px; color:#666; font-size:0.8rem;">
+      <i class="fas fa-drone" style="color:#2196f3;"></i> 24x7 ड्रोन सर्विस · 5km रेंज
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ---------- नोटिफिकेशन फंक्शन ----------
+      const notification = document.getElementById('notification');
+      const notificationMsg = document.getElementById('notificationMsg');
+
+      function showMessage(msg) {
+        notificationMsg.innerText = msg;
+        notification.classList.add('show');
+        setTimeout(() => {
+          notification.classList.remove('show');
+        }, 3000);
+      }
+
+      // ---------- सर्विस सेलेक्शन ----------
+      const serviceCards = document.querySelectorAll('.service-card');
+      let selectedService = 'medical';
+
+      serviceCards.forEach(card => {
+        card.addEventListener('click', function() {
+          serviceCards.forEach(c => c.classList.remove('active'));
+          this.classList.add('active');
+          selectedService = this.dataset.service;
+          
+          let serviceName = this.querySelector('span').innerText;
+          showMessage('🚁 ' + serviceName + ' सर्विस सेलेक्ट की');
+        });
+      });
+
+      // मेडिकल सर्विस को डिफॉल्ट एक्टिव करें
+      document.getElementById('medicalService').classList.add('active');
+
+      // ---------- ड्रोन आइटम क्लिक ----------
+      document.querySelectorAll('.drone-item').forEach(item => {
+        item.addEventListener('click', function() {
+          let droneName = this.dataset.drone;
+          showMessage('🚁 ' + droneName + ' सेलेक्ट किया');
+          
+          // ट्रैकिंग अपडेट
+          document.getElementById('trackingDrone').innerText = droneName;
+          let randomProgress = Math.floor(Math.random() * 80) + 20;
+          document.getElementById('progressFill').style.width = randomProgress + '%';
+        });
+      });
+
+      // ---------- ड्रोन डिस्पैच ----------
+      document.getElementById('dispatchBtn').addEventListener('click', () => {
+        let serviceNames = {
+          'medical': 'मेडिकल',
+          'food': 'फूड',
+          'fuel': 'फ्यूल',
+          'tool': 'टूल',
+          'security': 'सिक्योरिटी',
+          'other': 'अन्य'
+        };
+        
+        showMessage('🚁 ' + serviceNames[selectedService] + ' ड्रोन डिस्पैच हो गया! ETA 4 मिनट');
+        
+        // ट्रैकिंग अपडेट
+        document.getElementById('trackingDrone').innerText = 'ड्रोन #002';
+        document.getElementById('trackingStatus').innerHTML = '📍 2.5 km दूर · ETA 4 मिनट';
+        document.getElementById('progressFill').style.width = '60%';
+      });
+
+      // ---------- चार्ज बटन ----------
+      document.getElementById('chargeBtn').addEventListener('click', () => {
+        showMessage('🔋 ड्रोन #004 चार्ज हो रहा है · 45% → 100% में 20 मिनट');
+      });
+
+      // ---------- रिफ्रेश बटन ----------
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        let available = Math.floor(Math.random() * 4) + 2;
+        let active = Math.floor(Math.random() * 3) + 1;
+        let distance = Math.floor(Math.random() * 30) + 15;
+        
+        document.getElementById('availableDrones').innerText = available;
+        document.getElementById('activeDeliveries').innerText = active;
+        document.getElementById('totalDistance').innerText = distance;
+        
+        showMessage('🔄 ड्रोन डेटा रिफ्रेश हुआ');
+      });
+
+      // ---------- इमरजेंसी बटन ----------
+      document.getElementById('emergencyBtn').addEventListener('click', () => {
+        showMessage('🚨 इमरजेंसी ड्रोन डिस्पैच! 2 मिनट में पहुंचेगा');
+      });
+
+      // ---------- पेमेंट मेथड ----------
+      const qrPay = document.getElementById('qrPayBtn');
+      const cardPay = document.getElementById('cardPayBtn');
+      const walletPay = document.getElementById('walletPayBtn');
+      const qrContainer = document.getElementById('qrContainer');
+      const cardMessage = document.getElementById('cardMessage');
+      const walletMessage = document.getElementById('walletMessage');
+
+      qrPay.addEventListener('click', () => {
+        qrPay.classList.add('active');
+        cardPay.classList.remove('active');
+        walletPay.classList.remove('active');
+        qrContainer.classList.remove('hidden');
+        cardMessage.classList.add('hidden');
+        walletMessage.classList.add('hidden');
+        showMessage('💳 QR पे सेलेक्ट किया');
+        generateQR();
+      });
+
+      cardPay.addEventListener('click', () => {
+        cardPay.classList.add('active');
+        qrPay.classList.remove('active');
+        walletPay.classList.remove('active');
+        qrContainer.classList.add('hidden');
+        cardMessage.classList.remove('hidden');
+        walletMessage.classList.add('hidden');
+        showMessage('💳 कार्ड पेमेंट सेलेक्ट किया');
+      });
+
+      walletPay.addEventListener('click', () => {
+        walletPay.classList.add('active');
+        qrPay.classList.remove('active');
+        cardPay.classList.remove('active');
+        qrContainer.classList.add('hidden');
+        cardMessage.classList.add('hidden');
+        walletMessage.classList.remove('hidden');
+        showMessage('📱 वॉलेट पेमेंट सेलेक्ट किया');
+      });
+
+      // ---------- QR कोड जनरेट ----------
+      function generateQR() {
+        let amount = Math.floor(200 + Math.random() * 500);
+        let upiString = `upi://pay?pa=drone@okhdfcbank&pn=Drone Service&am=${amount}&cu=INR`;
+        QRCode.toCanvas(document.getElementById('qrCanvas'), upiString, { width: 150 }, (err) => {
+          if (err) console.error(err);
+        });
+      }
+      generateQR();
+
+      // ---------- मैप ----------
+      let map = L.map('droneMap').setView([29.685, 76.990], 13);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png').addTo(map);
+      
+      // ड्रोन स्टेशन
+      L.marker([29.685, 76.990]).addTo(map)
+        .bindPopup('🚁 ड्रोन बेस · मुख्यालय')
+        .openPopup();
+
+      // एक्टिव ड्रोन
+      L.marker([29.678, 76.982]).addTo(map)
+        .bindPopup('🚁 ड्रोन #002 · उड़ान में');
+
+      L.marker([29.692, 76.975]).addTo(map)
+        .bindPopup('🚁 ड्रोन #003 · रेडी');
+
+      L.marker([29.670, 76.995]).addTo(map)
+        .bindPopup('🚁 ड्रोन #005 · रिटर्निंग');
+
+      // ---------- ऑटो अपडेट ----------
+      setInterval(() => {
+        let drones = ['ड्रोन #001', 'ड्रोन #002', 'ड्रोन #003', 'ड्रोन #004', 'ड्रोन #005', 'ड्रोन #006'];
+        let randomDrone = drones[Math.floor(Math.random() * drones.length)];
+        let randomDistance = (Math.random() * 5).toFixed(1);
+        let randomEta = Math.floor(Math.random() * 8) + 2;
+        
+        document.getElementById('trackingDrone').innerText = randomDrone;
+        document.getElementById('trackingStatus').innerHTML = `📍 ${randomDistance} km दूर · ETA ${randomEta} मिनट`;
+        
+        let randomProgress = Math.floor(Math.random() * 80) + 20;
+        document.getElementById('progressFill').style.width = randomProgress + '%';
+        
+        // बैटरी अपडेट
+        if (Math.random() > 0.7) {
+          showMessage('🔄 ड्रोन ट्रैकिंग अपडेट हुई');
+        }
+      }, 10000);
+    })();
+  </script>
+</body>
+</html>
